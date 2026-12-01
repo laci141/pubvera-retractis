@@ -28,8 +28,9 @@ FROM golang:1.26-alpine AS web-builder
 WORKDIR /build
 # The CalVer version from the release workflow; "dev" for any other build.
 ARG APP_VERSION=dev
-COPY go.mod ./
-COPY main.go semaphore.go csp.go csp_report.go index.html ./
+COPY go.mod go.sum ./
+RUN go mod download
+COPY main.go semaphore.go csp.go csp_report.go mcp.go index.html ./
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-X main.version=${APP_VERSION}" -o /out/server .
 COPY index.html /out/
 
