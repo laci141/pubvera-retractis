@@ -1,13 +1,15 @@
-// The runtime stage upgrades zlib and OpenSSL by name.
+// The runtime stage upgrades zlib, OpenSSL, busybox and ssl_client by name.
 //
 // Run: node tools/dockerfile_apk_upgrade_test.js [path/to/Dockerfile]
 //
 // Before: the final stage had only "apk add", so the base image's vulnerable
 // zlib (CVE-2026-4738, fixed in 1.4-r0) and libcrypto3/libssl3 (fixed in
-// 3.5.9-r1) shipped as-is. Checks on the final stage (after the last FROM,
+// 3.5.9-r1) shipped as-is; busybox, busybox-binsh and ssl_client
+// (CVE-2026-140044, fixed in 1.37.0-r32) were added later. Checks on the final stage (after the last FROM,
 // comment lines skipped):
 //   U1 exactly one line contains "apk upgrade";
-//   U2 it carries --no-cache, zlib, libcrypto3 and libssl3;
+//   U2 it carries --no-cache, zlib, libcrypto3 and libssl3, and the whole
+//      words busybox, busybox-binsh and ssl_client;
 //   U3 no bare "apk upgrade" (every occurrence is followed by a package name);
 //   U4 the upgrade line comes before the USER line.
 // A piece that cannot be found is a FAIL, never a silent pass.
@@ -32,6 +34,11 @@ check("U1 exactly one line contains apk upgrade (found " + up.length + ")", up.l
 const line = up[0] || "";
 for (const p of ["--no-cache", "zlib", "libcrypto3", "libssl3"]) {
   check("U2 the upgrade line contains " + p, line.includes(p));
+}
+// Whole words: "busybox" must not be satisfied by "busybox-binsh".
+const words = line.split(/\s+/);
+for (const p of ["busybox", "busybox-binsh", "ssl_client"]) {
+  check("U2 the upgrade line names " + p, words.includes(p));
 }
 
 // U3: the words after each "apk upgrade" (flags skipped) must start with a package name.
