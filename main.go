@@ -108,6 +108,7 @@ func newMux() *http.ServeMux {
 	mux.HandleFunc("/readyz", handleReadyz)
 	mux.HandleFunc("/version", handleVersion)
 	mux.HandleFunc("/csp-report", handleCSPReport)
+	mux.Handle("/mcp", newMCPHandler())
 	mux.HandleFunc("/", handleRoot)
 	return mux
 }
@@ -463,19 +464,26 @@ func handleCheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	out, err := runCLI(r.Context(), "check", req.DOI, "--json")
-	if err == nil {
-		// A CLI that exits 0 on a failed lookup (the one pinned until 2026-11
-		// did) still prints "retracted": false next to the error. Passed
-		// through, the page drew "Not retracted" for a record it never found.
-		err = cliVerdictError("check", out)
-	}
+	out, err := checkLookup(r.Context(), req.DOI)
 	if err != nil {
 		log.Print(err)
 		writeCLIError(w, err)
 		return
 	}
 	writeRaw(w, out)
+}
+
+// checkLookup runs the check command for one validated identifier. The web
+// /api/check and the MCP check_retraction tool both call it.
+func checkLookup(ctx context.Context, id string) ([]byte, error) {
+	out, err := runCLI(ctx, "check", id, "--json")
+	if err == nil {
+		// A CLI that exits 0 on a failed lookup (the one pinned until 2026-11
+		// did) still prints "retracted": false next to the error. Passed
+		// through, the page drew "Not retracted" for a record it never found.
+		err = cliVerdictError("check", out)
+	}
+	return out, err
 }
 
 // Fixed texts for a lookup that produced no verdict. The CLI's own error
