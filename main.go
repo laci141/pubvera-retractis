@@ -17,6 +17,7 @@ import (
 	"runtime"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 const cliRunTimeout = 120 * time.Second
@@ -431,8 +432,18 @@ func validateTextArg(w http.ResponseWriter, name string, v *string) bool {
 		writeJSONError(w, http.StatusBadRequest, name+" must not start with '-'")
 		return false
 	}
+	if utf8.RuneCountInString(*v) > maxTextRunes {
+		writeJSONError(w, http.StatusBadRequest, fmt.Sprintf("%s is too long (max %d characters)", name, maxTextRunes))
+		return false
+	}
 	return true
 }
+
+// maxTextRunes is the longest any free-text field of /api may be, counted in
+// characters (runes) after trimming. index.html shows the same number in its
+// "N / 500" counters (TEXT_MAX) and sets maxlength="500" on the three boxes.
+// The MCP tools keep their own, stricter mcpMaxRunes.
+const maxTextRunes = 500
 
 // checkCeiling rejects a numeric field above its ceiling with a 400 naming the
 // field. It runs before defaults are applied; 0 and negatives pass through to
