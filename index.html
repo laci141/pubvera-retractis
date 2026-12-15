@@ -308,6 +308,11 @@
       border-color: rgba(0, 212, 255, 0.5);
       box-shadow: inset 0 0 1rem rgba(0, 212, 255, 0.1);
     }
+    /* Live "N / 500" counter under each free-text box: grey below 450, amber
+       from 450, red above 500. Doubled class so it wins over .form-group rules. */
+    .text-counter.text-counter { font-size: 0.78rem; color: #aaa; text-align: right; margin-top: 0.25rem; }
+    .text-counter.is-warn { color: #fbbf24; }
+    .text-counter.is-over { color: #ff8080; }
     .form-group input[type="range"] { width: 100%; accent-color: #00d4ff; cursor: pointer; }
     .limit-val { color: #00d4ff; font-weight: 600; }
     .btn {
@@ -602,7 +607,8 @@
       </div>
       <div class="form-group">
         <label for="check-doi">DOI (e.g. 10.1016/S0140-6736(97)11096-0)</label>
-        <input type="text" id="check-doi" placeholder="10.xxxx/xxxxx" data-enter="run-check">
+        <input type="text" id="check-doi" maxlength="500" placeholder="10.xxxx/xxxxx" data-enter="run-check">
+        <div class="text-counter" data-for="check-doi" aria-live="polite"></div>
       </div>
       <button class="btn" id="check-btn" data-action="run-check">Run Check</button>
       <div class="results" id="check-results"></div>
@@ -617,7 +623,8 @@
       </div>
       <div class="form-group">
         <label for="search-query">Topic or keywords</label>
-        <input type="text" id="search-query" placeholder="e.g. CRISPR gene editing" data-enter="run-search">
+        <input type="text" id="search-query" maxlength="500" placeholder="e.g. CRISPR gene editing" data-enter="run-search">
+        <div class="text-counter" data-for="search-query" aria-live="polite"></div>
       </div>
       <div class="form-group">
         <label for="search-limit">Results: <span class="limit-val" id="search-limit-val">10</span></label>
@@ -638,7 +645,8 @@
       <p class="modal-note" id="superseded-note">Matches the paper's title words against works published since its year, ranked by citation count. These are related papers on the same topic, not verified replacements or corrections.</p>
       <div class="form-group">
         <label for="superseded-doi">DOI of the original paper</label>
-        <input type="text" id="superseded-doi" placeholder="10.xxxx/xxxxx" data-enter="run-superseded">
+        <input type="text" id="superseded-doi" maxlength="500" placeholder="10.xxxx/xxxxx" data-enter="run-superseded">
+        <div class="text-counter" data-for="superseded-doi" aria-live="polite"></div>
       </div>
       <div class="form-group">
         <label for="superseded-limit">Related works: <span class="limit-val" id="superseded-limit-val">10</span></label>
@@ -1236,6 +1244,28 @@
     });
     // ── end Export menu
 
+    // --- text counters ------------------------------------------------------
+    // Live "N / 500" counter under each free-text box. The server refuses any
+    // field over TEXT_MAX characters (main.go maxTextRunes); [...v] counts
+    // characters like the server does, not UTF-16 units. A value set from code
+    // (openModal prefill) fires no input event, so openModal calls
+    // updateTextCounters() itself.
+    const TEXT_MAX = 500, TEXT_WARN = 450;
+    function updateTextCounters() {
+      document.querySelectorAll('.text-counter').forEach((c) => {
+        const el = document.getElementById(c.dataset.for);
+        if (!el) return;
+        const n = [...el.value].length;
+        c.textContent = n + ' / ' + TEXT_MAX;
+        c.classList.toggle('is-warn', n >= TEXT_WARN);
+        c.classList.toggle('is-over', n > TEXT_MAX);
+      });
+    }
+    document.body.addEventListener('input', (e) => {
+      if (e.target && e.target.id && ['check-doi', 'search-query', 'superseded-doi'].includes(e.target.id)) updateTextCounters();
+    });
+    updateTextCounters();
+
     // --- modal plumbing -----------------------------------------------------
     const MODALS = ['check', 'search', 'superseded'];
     // The element that opened a dialog gets focus back when it closes, so a
@@ -1249,6 +1279,7 @@
       if (prefill !== undefined) {
         const input = document.getElementById(name === 'search' ? 'search-query' : name + '-doi');
         input.value = prefill;
+        updateTextCounters();
       }
       const focusEl = document.getElementById(name === 'search' ? 'search-query' : name + '-doi');
       setTimeout(() => focusEl.focus(), 50);
