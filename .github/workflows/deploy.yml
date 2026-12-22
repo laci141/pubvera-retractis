@@ -177,6 +177,8 @@ jobs:
           push: false
           tags: retractis-label-check:ci
           cache-from: type=gha
+          # The apk upgrade must not come from a stale cached layer (see Dockerfile).
+          no-cache-filters: runtime
 
       - name: Check the CLI commit label
         run: |
@@ -260,6 +262,8 @@ jobs:
           labels: |
             org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha
+          # The apk upgrade must not come from a stale cached layer (see Dockerfile).
+          no-cache-filters: runtime
           cache-to: type=gha,mode=max
 
       # build-push-action@v7 does not accept an image ID file input (it warns

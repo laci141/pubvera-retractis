@@ -38,7 +38,11 @@ COPY index.html /out/
 # Pinned to a minor release, not :latest. :latest moves on its own, so a
 # rebuild with no code change could ship a different base system. 3.24 is the
 # same line grantvera, recallis and bibliovera run.
-FROM alpine:3.24
+# The stage has a name because CI rebuilds it on every run (no-cache-filters:
+# runtime in .github/workflows/deploy.yml). A cached apk layer keeps the package
+# versions of the build that wrote the cache: on 2026-12-22 it still held
+# busybox 1.37.0-r32 while the fixes were in 1.37.0-r33 to r35.
+FROM alpine:3.24 AS runtime
 # The unprivileged user the server runs as (see USER below). UID 10001 is the
 # same as pubvera-bibliovera and pubvera-grantvera. adduser -D also creates
 # /home/app, which is where the CLI keeps its small HTTP cache.
