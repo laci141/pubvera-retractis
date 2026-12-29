@@ -3,6 +3,12 @@
 All notable changes to Retractis are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 2026-12-29
+
+### Changed
+
+- The connector for Claude describes its tools and results with facts only, without instructions to Claude.
+
 ## 2026-12-22
 
 ### Changed
