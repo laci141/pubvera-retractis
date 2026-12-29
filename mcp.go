@@ -118,22 +118,24 @@ var (
 
 // The fixed notices. Every successful result starts with one of them.
 const (
-	mcpNoticeRetracted    = "🚩 RETRACTED — Crossref records a retraction notice for this paper. Tell the user it is retracted and give the date and notice link from data. Do not guess the reason."
+	mcpNoticeRetracted    = "🚩 RETRACTED — Crossref records a retraction notice for this paper. The date and notice link are in data. The record does not give the reason."
 	mcpNoticeNotRetracted = "ℹ️ NO RETRACTION FOUND — no retraction notice was found for this identifier. This is not proof that the paper is sound or that no concern exists."
 	mcpNoticeNotFound     = "ℹ️ NOT FOUND — Crossref has no record for this identifier, so no retraction status could be determined. This does not mean the paper is fine."
-	mcpNoticeConcern      = "⚠️ EXPRESSION OF CONCERN — Crossref records an expression of concern for this paper, not a retraction. Tell the user exactly that."
-	mcpNoticeNone         = "ℹ️ NO RECORDS — no work matched this query. Try fewer or different words. Absence of results is not evidence that nothing exists."
+	mcpNoticeConcern      = "⚠️ EXPRESSION OF CONCERN — Crossref records an expression of concern for this paper, not a retraction."
+	mcpNoticeNone         = "ℹ️ NO RECORDS — no work matched this query. Fewer or different words may match. Absence of results is not evidence that nothing exists."
 )
 
 // mcpInstructions is sent to the client at initialize.
 const mcpInstructions = "Retractis checks whether research papers have been retracted, from their Crossref records, and searches Crossref works. " +
-	"Every tool result starts with a notice field: read it first and follow it. " +
+	"Every tool result starts with a notice field that states what the result does and does not show. " +
 	"\"ℹ️ NO RETRACTION FOUND\" and \"ℹ️ NOT FOUND\" are not proof that a paper is sound. " +
-	"\"⚠️ RESULTS CUT\" or \"ℹ️ PARTIAL LIST\" means the list is incomplete and the user must be told. " +
-	"An error \"server busy, retry shortly\" means wait a few seconds before calling again."
+	"\"⚠️ RESULTS CUT\" or \"ℹ️ PARTIAL LIST\" means the list is incomplete. " +
+	"The error \"server busy, retry shortly\" means that another request is running; a call a few seconds later can succeed."
 
-// mcpBusyRule ends every tool description.
-const mcpBusyRule = "An error \"server busy, retry shortly\" means wait a few seconds and call again."
+// mcpBusyRule ends every tool description. Descriptions, instructions and
+// notices state facts and never tell the model how to behave: Anthropic's
+// connector directory rejects texts that do.
+const mcpBusyRule = "The error \"server busy, retry shortly\" means that another request is running; a call a few seconds later can succeed."
 
 const (
 	mcpCheckDescription = "Check whether one paper has been retracted, from its Crossref record. " +
@@ -142,14 +144,14 @@ const (
 		"data is the checker's record (retracted, expression_of_concern, update_type, date, notice_doi, notice_url, published, signals). " +
 		"Answers in about a second; reads Crossref. " +
 		"A not-found identifier is not proof the paper is fine, and no retraction found is not proof the paper is sound. " +
-		"Read the \"notice\" field first and follow it. " + mcpBusyRule
+		"The \"notice\" field states what the result means. " + mcpBusyRule
 	mcpSearchDescription = "Search Crossref works by free text. " +
 		"Returns up to 100 flat rows (doi, title, type, year, journal, cited_by) in Crossref relevance order, with notice, status, total, returned, requested and truncated. " +
 		"limit: default 25, max 100. " +
 		"The \"total\" field is the number of matching works in Crossref, not the rows returned, so the list is usually partial. " +
 		"Results can include journal or issue records, not only articles (see \"type\"). " +
-		"Rows carry no retraction status: call check_retraction with a doi for that. " +
-		"Read the \"notice\" field first: if it says PARTIAL LIST or RESULTS CUT, the user must be told the list is partial. " +
+		"Rows carry no retraction status; check_retraction returns it for a doi. " +
+		"The \"notice\" field says PARTIAL LIST or RESULTS CUT when the list is partial. " +
 		mcpBusyRule
 )
 
@@ -546,9 +548,9 @@ func mcpSearchNotice(env mcpSearchEnvelope) (status, notice string) {
 	case env.Total == 0 || (env.Returned == 0 && !env.Truncated):
 		return "none", mcpNoticeNone
 	case env.Truncated:
-		return "ok", "⚠️ RESULTS CUT — showing the first " + r + " of " + t + " matching works because the result was too large. Tell the user the list is partial."
+		return "ok", "⚠️ RESULTS CUT — showing the first " + r + " of " + t + " matching works because the result was too large. The list is partial."
 	case env.Returned < env.Total:
-		return "ok", "ℹ️ PARTIAL LIST — showing the first " + r + " of " + t + " matching works in Crossref relevance order. Tell the user the list is partial."
+		return "ok", "ℹ️ PARTIAL LIST — showing the first " + r + " of " + t + " matching works in Crossref relevance order. The list is partial."
 	default:
 		return "ok", "✅ RESULT — all " + r + " matching works."
 	}

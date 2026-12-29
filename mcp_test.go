@@ -314,11 +314,11 @@ func callSearch(t *testing.T, cs *mcp.ClientSession, args map[string]any) (searc
 // The notice sentences and the --select value, written out here rather than
 // taken from mcp.go so a change to either side fails a test.
 const (
-	wantNoticeRetracted    = "🚩 RETRACTED — Crossref records a retraction notice for this paper. Tell the user it is retracted and give the date and notice link from data. Do not guess the reason."
+	wantNoticeRetracted    = "🚩 RETRACTED — Crossref records a retraction notice for this paper. The date and notice link are in data. The record does not give the reason."
 	wantNoticeNotRetracted = "ℹ️ NO RETRACTION FOUND — no retraction notice was found for this identifier. This is not proof that the paper is sound or that no concern exists."
 	wantNoticeNotFound     = "ℹ️ NOT FOUND — Crossref has no record for this identifier, so no retraction status could be determined. This does not mean the paper is fine."
-	wantNoticeConcern      = "⚠️ EXPRESSION OF CONCERN — Crossref records an expression of concern for this paper, not a retraction. Tell the user exactly that."
-	wantNoticeNone         = "ℹ️ NO RECORDS — no work matched this query. Try fewer or different words. Absence of results is not evidence that nothing exists."
+	wantNoticeConcern      = "⚠️ EXPRESSION OF CONCERN — Crossref records an expression of concern for this paper, not a retraction."
+	wantNoticeNone         = "ℹ️ NO RECORDS — no work matched this query. Fewer or different words may match. Absence of results is not evidence that nothing exists."
 
 	wantSelect = "DOI,title,type,issued,container-title,is-referenced-by-count"
 )
@@ -435,8 +435,8 @@ func TestMCPToolDescriptions(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string][]string{
-		"check_retraction": {"DOI", "numeric PMID", "about a second", "Crossref", "not proof the paper is fine", `"notice"`, "server busy, retry shortly", "wait a few seconds"},
-		"search_works":     {"free text", "up to 100", "doi, title, type, year, journal, cited_by", "relevance order", `"total"`, `"type"`, "usually partial", `"notice"`, "PARTIAL LIST", "RESULTS CUT", "must be told", "server busy, retry shortly", "wait a few seconds"},
+		"check_retraction": {"DOI", "numeric PMID", "about a second", "Crossref", "not proof the paper is fine", `"notice"`, "server busy, retry shortly", "a few seconds"},
+		"search_works":     {"free text", "up to 100", "doi, title, type, year, journal, cited_by", "relevance order", `"total"`, `"type"`, "usually partial", `"notice"`, "PARTIAL LIST", "RESULTS CUT", "check_retraction", "server busy, retry shortly", "a few seconds"},
 	}
 	for _, tool := range res.Tools {
 		for _, w := range want[tool.Name] {
@@ -832,7 +832,7 @@ func TestMCPSearchPartialAndComplete(t *testing.T) {
 		useMCPStub(t, searchFixture(750045, items...), 0, "")
 		cs := connectMCP(t, serveTest(t))
 		res, _ := callSearch(t, cs, map[string]any{"query": "sleep"})
-		want := "ℹ️ PARTIAL LIST — showing the first 25 of 750045 matching works in Crossref relevance order. Tell the user the list is partial."
+		want := "ℹ️ PARTIAL LIST — showing the first 25 of 750045 matching works in Crossref relevance order. The list is partial."
 		if res.Status != "ok" || res.Notice != want {
 			t.Errorf("status %q notice %q, want ok %q", res.Status, res.Notice, want)
 		}
@@ -965,5 +965,43 @@ func TestWebRoutesUnchangedByMCP(t *testing.T) {
 				t.Errorf("CLI runs %q, want %q", got, c.wantArgv)
 			}
 		})
+	}
+}
+
+// Anthropic's connector directory rejects texts that tell the model how to
+// behave, so every text a client reads states facts only.
+func TestMCPTextsStateFactsOnly(t *testing.T) {
+	useMCPStub(t, fixtureClean, 0, "")
+	cs := connectMCP(t, serveTest(t))
+	res, err := cs.ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	texts := map[string]string{
+		"instructions":         cs.InitializeResult().Instructions,
+		"notice retracted":     mcpNoticeRetracted,
+		"notice not retracted": mcpNoticeNotRetracted,
+		"notice not found":     mcpNoticeNotFound,
+		"notice concern":       mcpNoticeConcern,
+		"notice none":          mcpNoticeNone,
+	}
+	for _, env := range []mcpSearchEnvelope{
+		{Total: 9, Returned: 5},
+		{Total: 9, Returned: 5, Truncated: true},
+		{Total: 5, Returned: 5},
+	} {
+		_, notice := mcpSearchNotice(env)
+		texts[notice] = notice
+	}
+	for _, tool := range res.Tools {
+		texts[tool.Name] = tool.Description
+	}
+	banned := []string{"tell the user", "must be told", "follow it", "read the", "call again", "call check_retraction", "do not ", "try fewer", "try again", "try a "}
+	for name, text := range texts {
+		for _, b := range banned {
+			if strings.Contains(strings.ToLower(text), b) {
+				t.Errorf("%s contains the instruction %q: %q", name, b, text)
+			}
+		}
 	}
 }

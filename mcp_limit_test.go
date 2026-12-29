@@ -35,7 +35,7 @@ func TestMCPSearchCutToTheByteBudget(t *testing.T) {
 	if !res.Truncated || res.Returned >= rows || res.Returned != len(res.Results) || res.Returned == 0 {
 		t.Fatalf("truncated %v returned %d rows %d, want a cut list", res.Truncated, res.Returned, len(res.Results))
 	}
-	want := fmt.Sprintf("⚠️ RESULTS CUT — showing the first %d of %d matching works because the result was too large. Tell the user the list is partial.", res.Returned, total)
+	want := fmt.Sprintf("⚠️ RESULTS CUT — showing the first %d of %d matching works because the result was too large. The list is partial.", res.Returned, total)
 	if res.Notice != want {
 		t.Errorf("notice %q, want %q", res.Notice, want)
 	}
